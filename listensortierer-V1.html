@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priorisierungs-Tool</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            padding: 40px;
+        }
+        .container {
+            width: 100%;
+            max-width: 500px;
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+        }
+        h1 { font-size: 1.5rem; color: #333; margin-bottom: 1rem; }
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; }
+        input {
+            flex-grow: 1;
+            padding: 10px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+        }
+        input:focus { border-color: #007bff; }
+        button {
+            padding: 10px 20px;
+            background: #007bff;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        ul { list-style: none; padding: 0; }
+        li {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #fff;
+            border: 1px solid #eee;
+            border-radius: 6px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        li.selected {
+            background-color: #007bff;
+            color: white;
+            border-color: #0056b3;
+            transform: scale(1.02);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        }
+        .help {
+            margin-top: 20px;
+            font-size: 0.85rem;
+            color: #666;
+            line-height: 1.4;
+        }
+        kbd {
+            background: #eee;
+            border-radius: 3px;
+            padding: 2px 5px;
+            border: 1px solid #ccc;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Priorisierungs-Tool</h1>
+    
+    <div class="controls">
+        <input type="text" id="itemInput" placeholder="Neues Element hinzufügen...">
+        <button id="addBtn">Hinzufügen</button>
+    </div>
+
+    <ul id="sortableList">
+        </ul>
+
+    <div class="help">
+        <strong>Steuerung:</strong><br>
+        • <kbd>↑</kbd> / <kbd>←</kbd> : Auswahl hoch<br>
+        • <kbd>↓</kbd> / <kbd>→</kbd> : Auswahl runter<br>
+        • <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd> : Element verschieben
+    </div>
+</div>
+
+<script>
+    const input = document.getElementById('itemInput');
+    const addBtn = document.getElementById('addBtn');
+    const list = document.getElementById('sortableList');
+    let selectedIndex = -1;
+
+    function render() {
+        const items = list.querySelectorAll('li');
+        items.forEach((li, index) => {
+            li.classList.toggle('selected', index === selectedIndex);
+        });
+    }
+
+    function addItem() {
+        const val = input.value.trim();
+        if (val) {
+            const li = document.createElement('li');
+            li.textContent = val;
+            li.onclick = () => {
+                selectedIndex = Array.from(list.children).indexOf(li);
+                render();
+            };
+            list.appendChild(li);
+            input.value = '';
+            if (selectedIndex === -1) {
+                selectedIndex = 0;
+                render();
+            }
+        }
+    }
+
+    addBtn.addEventListener('click', addItem);
+    input.addEventListener('keypress', (e) => { if (e.key === 'Enter') addItem(); });
+
+    document.addEventListener('keydown', (e) => {
+        const items = Array.from(list.children);
+        if (items.length === 0) return;
+
+        // Tasten-Logik
+        const isUp = (e.key === 'ArrowUp' || e.key === 'ArrowLeft');
+        const isDown = (e.key === 'ArrowDown' || e.key === 'ArrowRight');
+
+        if (isUp || isDown) {
+            e.preventDefault(); // Verhindert Scrollen
+
+            if (e.shiftKey && selectedIndex !== -1) {
+                // VERSCHIEBEN
+                if (isUp && selectedIndex > 0) {
+                    list.insertBefore(items[selectedIndex], items[selectedIndex - 1]);
+                    selectedIndex--;
+                } else if (isDown && selectedIndex < items.length - 1) {
+                    list.insertBefore(items[selectedIndex + 1], items[selectedIndex]);
+                    selectedIndex++;
+                }
+            } else {
+                // NUR SELEKTIEREN
+                if (isUp && selectedIndex > 0) {
+                    selectedIndex--;
+                } else if (isDown && selectedIndex < items.length - 1) {
+                    selectedIndex++;
+                } else if (selectedIndex === -1) {
+                    selectedIndex = 0;
+                }
+            }
+            render();
+            // Scroll selected element into view
+            list.children[selectedIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    });
+</script>
+
+</body>
+</html>

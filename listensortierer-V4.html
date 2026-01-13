@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priorisierungs-Tool</title>
+    <style>
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; padding: 20px; }
+        .container { width: 100%; max-width: 650px; background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h1 { font-size: 1.4rem; color: #1c1e21; margin-top: 0; }
+        
+        .input-area { display: flex; flex-direction: column; gap: 10px; margin-bottom: 25px; }
+        textarea { 
+            width: 100%; min-height: 100px; padding: 12px; border: 2px solid #ddd; 
+            border-radius: 8px; resize: vertical; font-family: inherit; box-sizing: border-box; 
+        }
+        textarea:focus { border-color: #007bff; outline: none; }
+        
+        .button-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+        button { padding: 10px 16px; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; color: white; transition: all 0.2s; }
+        button:hover { opacity: 0.8; }
+        
+        .btn-add { background: #007bff; flex-grow: 1; }
+        .btn-sort { background: #28a745; }
+        .btn-copy { background: #6c757d; }
+        .btn-clear { background: #dc3545; }
+
+        /* Visuelle Bestätigung für Kopieren */
+        .copy-success { background: #28a745 !important; }
+
+        ul { list-style: none; padding: 0; margin-top: 10px; min-height: 50px; }
+        li { 
+            padding: 12px; margin-bottom: 6px; background: #fff; border: 1px solid #e0e0e0; 
+            border-radius: 6px; cursor: pointer; user-select: none;
+            overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+        }
+
+        li.low-priority { padding: 6px 12px; font-size: 0.85rem; color: #777; background: #fafafa; }
+        li.selected { background-color: #007bff !important; color: white !important; border-color: #0056b3; }
+        li.low-priority.selected { background-color: #888 !important; border-color: #666; }
+
+        .help { margin-top: 25px; font-size: 0.8rem; color: #555; background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #eee; }
+        kbd { background: #fff; border-radius: 3px; padding: 1px 4px; border: 1px solid #ccc; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Priorisierungs-Tool</h1>
+    
+    <div class="input-area">
+        <textarea id="itemInput" placeholder="Liste hier einfügen... (Strg + Enter zum Hinzufügen)"></textarea>
+        <div class="button-bar">
+            <button class="btn-add" id="mainAddBtn">Hinzufügen</button>
+            <button class="btn-sort" id="mainSortBtn">AutoSort</button>
+            <button class="btn-copy" id="mainCopyBtn">Kopieren</button>
+            <button class="btn-clear" id="mainClearBtn">Leeren</button>
+        </div>
+    </div>
+
+    <ul id="sortableList"></ul>
+
+    <div class="help">
+        <strong>Bedienung (außerhalb des Textfelds):</strong><br>
+        • <kbd>↑</kbd> <kbd>↓</kbd> : Wählen | <kbd>Entf</kbd> : Löschen<br>
+        • <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd> : Verschieben | <kbd>Strg</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd> : Top/Ende
+    </div>
+</div>
+
+<script>
+(function() {
+    const input = document.getElementById('itemInput');
+    const list = document.getElementById('sortableList');
+    const copyBtn = document.getElementById('mainCopyBtn');
+    let selectedIndex = -1;
+
+    function render() {
+        const items = Array.from(list.children);
+        items.forEach((li, index) => {
+            li.classList.toggle('low-priority', index >= 10);
+            li.classList.toggle('selected', index === selectedIndex);
+        });
+    }
+
+    function handleAdd() {
+        const text = input.value.trim();
+        if (!text) return;
+        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+        lines.forEach(line => {
+            const li = document.createElement('li');
+            li.textContent = line;
+            li.onclick = function() {
+                selectedIndex = Array.from(list.children).indexOf(this);
+                render();
+            };
+            list.appendChild(li);
+        });
+        input.value = '';
+        if (selectedIndex === -1 && list.children.length > 0) selectedIndex = 0;
+        render();
+    }
+
+    function deleteSelected() {
+        if (selectedIndex !== -1) {
+            const items = Array.from(list.children);
+            if (items[selectedIndex]) {
+                items[selectedIndex].remove();
+                if (selectedIndex >= list.children.length) {
+                    selectedIndex = list.children.length - 1;
+                }
+                render();
+            }
+        }
+    }
+
+    function autoSort() {
+        const items = Array.from(list.children);
+        if (items.length === 0) return;
+        const selectedText = selectedIndex !== -1 ? items[selectedIndex].textContent : null;
+        items.sort((a, b) => {
+            const valA = a.textContent.trim(), valB = b.textContent.trim();
+            const numA = parseFloat(valA.match(/^\d+/)), numB = parseFloat(valB.match(/^\d+/));
+            if (!isNaN(numA) && !isNaN(numB)) return numA - numB;
+            if (!isNaN(numA)) return -1;
+            if (!isNaN(numB)) return 1;
+            return valA.localeCompare(valB, undefined, {numeric: true});
+        });
+        list.innerHTML = '';
+        items.forEach(i => list.appendChild(i));
+        if (selectedText) selectedIndex = Array.from(list.children).findIndex(li => li.textContent === selectedText);
+        render();
+    }
+
+    function copyToClipboard() {
+        const text = Array.from(list.children).map(li => li.textContent).join('\n');
+        if (!text) return;
+        navigator.clipboard.writeText(text);
+        copyBtn.classList.add('copy-success');
+        setTimeout(() => copyBtn.classList.remove('copy-success'), 800);
+    }
+
+    document.getElementById('mainAddBtn').onclick = handleAdd;
+    document.getElementById('mainSortBtn').onclick = autoSort;
+    copyBtn.onclick = copyToClipboard;
+    document.getElementById('mainClearBtn').onclick = () => { list.innerHTML = ''; selectedIndex = -1; render(); };
+
+    input.onkeydown = (e) => { if (e.key === 'Enter' && e.ctrlKey) { e.preventDefault(); handleAdd(); } };
+
+    // Zentrale Tastatur-Steuerung
+    document.onkeydown = (e) => {
+        // Ignoriere, wenn im Textfeld getippt wird (außer Strg+Enter)
+        if (document.activeElement === input) return;
+
+        // Löschen: Unterstützt "Delete" und "Backspace"
+        if (e.key === 'Delete' || e.key === 'Del' || e.key === 'Backspace') {
+            e.preventDefault();
+            deleteSelected();
+            return;
+        }
+
+        const items = Array.from(list.children);
+        if (items.length === 0) return;
+
+        const isUp = (e.key === 'ArrowUp' || e.key === 'ArrowLeft');
+        const isDown = (e.key === 'ArrowDown' || e.key === 'ArrowRight');
+
+        if (isUp || isDown) {
+            e.preventDefault();
+            if (e.shiftKey && e.ctrlKey && selectedIndex !== -1) {
+                const item = items[selectedIndex];
+                isUp ? list.prepend(item) : list.appendChild(item);
+                selectedIndex = isUp ? 0 : list.children.length - 1;
+            } else if (e.shiftKey && selectedIndex !== -1) {
+                if (isUp && selectedIndex > 0) {
+                    list.insertBefore(items[selectedIndex], items[selectedIndex - 1]);
+                    selectedIndex--;
+                } else if (isDown && selectedIndex < items.length - 1) {
+                    list.insertBefore(items[selectedIndex + 1], items[selectedIndex]);
+                    selectedIndex++;
+                }
+            } else {
+                if (isUp && selectedIndex > 0) selectedIndex--;
+                else if (isDown && selectedIndex < items.length - 1) selectedIndex++;
+                else if (selectedIndex === -1) selectedIndex = 0;
+            }
+            render();
+            list.children[selectedIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    };
+})();
+</script>
+
+</body>
+</html>

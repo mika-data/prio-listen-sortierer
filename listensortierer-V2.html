@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Priorisierungs-Tool Pro</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f4f7f6; display: flex; justify-content: center; padding: 40px; }
+        .container { width: 100%; max-width: 550px; background: white; padding: 2rem; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1 { font-size: 1.5rem; color: #333; margin-bottom: 1rem; }
+        .controls { display: flex; gap: 10px; margin-bottom: 10px; }
+        input { flex-grow: 1; padding: 10px; border: 2px solid #ddd; border-radius: 6px; outline: none; }
+        input:focus { border-color: #007bff; }
+        button { padding: 10px 15px; background: #007bff; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        button:hover { background: #0056b3; }
+        #autoSortBtn { background: #28a745; }
+        #autoSortBtn:hover { background: #218838; }
+        ul { list-style: none; padding: 0; margin-top: 20px; }
+        li { padding: 12px; margin-bottom: 8px; background: #fff; border: 1px solid #eee; border-radius: 6px; transition: all 0.1s ease; cursor: pointer; }
+        li.selected { background-color: #007bff; color: white; border-color: #0056b3; transform: scale(1.01); }
+        .help { margin-top: 25px; font-size: 0.8rem; color: #666; background: #f9f9f9; padding: 15px; border-radius: 8px; }
+        kbd { background: #eee; border-radius: 3px; padding: 1px 4px; border: 1px solid #ccc; font-family: monospace; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Priorisierungs-Tool</h1>
+    
+    <div class="controls">
+        <input type="text" id="itemInput" placeholder="Neues Element hinzufügen...">
+        <button id="addBtn">Add</button>
+        <button id="autoSortBtn">AutoSort</button>
+    </div>
+
+    <ul id="sortableList"></ul>
+
+    <div class="help">
+        <strong>Steuerung:</strong><br>
+        • <kbd>↑</kbd> / <kbd>←</kbd> / <kbd>↓</kbd> / <kbd>→</kbd> : Auswählen<br>
+        • <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd> : Platz tauschen<br>
+        • <kbd>Strg</kbd> + <kbd>Shift</kbd> + <kbd>↑</kbd>/<kbd>↓</kbd> : An Anfang / Ende springen
+    </div>
+</div>
+
+<script>
+    const input = document.getElementById('itemInput');
+    const addBtn = document.getElementById('addBtn');
+    const autoSortBtn = document.getElementById('autoSortBtn');
+    const list = document.getElementById('sortableList');
+    let selectedIndex = -1;
+
+    function render() {
+        const items = Array.from(list.children);
+        items.forEach((li, index) => {
+            li.classList.toggle('selected', index === selectedIndex);
+        });
+    }
+
+    function addItem() {
+        const val = input.value.trim();
+        if (val) {
+            const li = document.createElement('li');
+            li.textContent = val;
+            li.onclick = () => {
+                selectedIndex = Array.from(list.children).indexOf(li);
+                render();
+            };
+            list.appendChild(li);
+            input.value = '';
+            if (selectedIndex === -1) { selectedIndex = 0; }
+            render();
+        }
+    }
+
+    function autoSort() {
+        const items = Array.from(list.children);
+        const selectedText = selectedIndex !== -1 ? items[selectedIndex].textContent : null;
+
+        items.sort((a, b) => {
+            const valA = a.textContent.trim();
+            const valB = b.textContent.trim();
+            
+            // Extrahiere erste Zahl falls vorhanden
+            const numA = parseFloat(valA.match(/^\d+/));
+            const numB = parseFloat(valB.match(/^\d+/));
+
+            if (!isNaN(numA) && !isNaN(numB)) {
+                return numA - numB; // Numerisch sortieren
+            } else if (!isNaN(numA)) {
+                return -1; // Zahlen kommen vor Text
+            } else if (!isNaN(numB)) {
+                return 1;
+            } else {
+                return valA.localeCompare(valB); // Lexikographisch
+            }
+        });
+
+        // Liste neu aufbauen
+        list.innerHTML = '';
+        items.forEach(item => list.appendChild(item));
+
+        // Selektion beibehalten
+        if (selectedText) {
+            selectedIndex = Array.from(list.children).findIndex(li => li.textContent === selectedText);
+        }
+        render();
+    }
+
+    addBtn.addEventListener('click', addItem);
+    autoSortBtn.addEventListener('click', autoSort);
+    input.addEventListener('keypress', (e) => { if (e.key === 'Enter') addItem(); });
+
+    document.addEventListener('keydown', (e) => {
+        const items = Array.from(list.children);
+        if (items.length === 0) return;
+
+        const isUp = (e.key === 'ArrowUp' || e.key === 'ArrowLeft');
+        const isDown = (e.key === 'ArrowDown' || e.key === 'ArrowRight');
+
+        if (isUp || isDown) {
+            if (document.activeElement === input) return; // Nicht stören beim Tippen
+            e.preventDefault();
+
+            if (e.shiftKey && e.ctrlKey && selectedIndex !== -1) {
+                // AN ANFANG / ENDE SPRINGEN
+                const currentItem = items[selectedIndex];
+                if (isUp) {
+                    list.prepend(currentItem);
+                    selectedIndex = 0;
+                } else if (isDown) {
+                    list.appendChild(currentItem);
+                    selectedIndex = items.length - 1;
+                }
+            } else if (e.shiftKey && selectedIndex !== -1) {
+                // EINZELN VERSCHIEBEN
+                if (isUp && selectedIndex > 0) {
+                    list.insertBefore(items[selectedIndex], items[selectedIndex - 1]);
+                    selectedIndex--;
+                } else if (isDown && selectedIndex < items.length - 1) {
+                    list.insertBefore(items[selectedIndex + 1], items[selectedIndex]);
+                    selectedIndex++;
+                }
+            } else {
+                // SELEKTIEREN
+                if (isUp && selectedIndex > 0) selectedIndex--;
+                else if (isDown && selectedIndex < items.length - 1) selectedIndex++;
+                else if (selectedIndex === -1) selectedIndex = 0;
+            }
+            render();
+            list.children[selectedIndex]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    });
+</script>
+
+</body>
+</html>
